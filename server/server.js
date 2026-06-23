@@ -9,6 +9,7 @@ import showRouter from './routes/showRoutes.js';
 import bookingRouter from './routes/bookingRoutes.js';
 import adminRouter from './routes/adminRoutes.js';
 import userRouter from './routes/userRoutes.js';
+import { razorpayWebhooks } from './controllers/paymentController.js';
 
 const app = express();
 const PORT = 3000;
@@ -19,6 +20,8 @@ app.use(clerkMiddleware())
 
 await connectDb();
 
+
+app.post("/api/payment/webhook", razorpayWebhooks);
 //API
 app.get('/' , (req , res) => res.send('Server is live'))
 app.use("/api/inngest", serve({ client: inngest, functions }))
