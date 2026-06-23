@@ -6,6 +6,7 @@ import { ArrowRightIcon, ClockIcon } from 'lucide-react';
 import isoTimeFormat from '../lib/isoTimeFormat';
 import BlurCircle from '../components/BlurCircle';
 import toast from 'react-hot-toast';
+import { useAppContext } from '../context/AppContext';
 
 const SeatLayout = () => {
 
@@ -21,16 +22,36 @@ const SeatLayout = () => {
   const [selectedSeats , setSelectedSeats] = useState([]);
   const [selectedTime , setSelectedTime] = useState(null);
   const [show , setShow] = useState(null);
+  const [occupiedSeats , setOccupiedSeats] = useState([])
 
   const navigate = useNavigate();
 
+  const {axios , getToken , user} = useAppContext()
+
   const getShow = async () =>{
-    const show = dummyShowsData.find(show => show._id === id)
-    if(show){
-      setShow({
-        movie : show,
-        dateTime : dummyDateTimeData
-      })
+    try{
+      const {data} = await axios.get(`/api/show/${id}`)
+      if(data.success){
+        setShow(data)
+      }
+    }
+    catch(err){
+      console.log(err.message)
+    }
+  }
+
+  const getOccupiedSeats = async () =>{
+    try{
+      const {data} = await axios.get(`/api/booking/seats/${selectedTime.showId}`)
+      if(data.success){
+        setOccupiedSeats(data.occupiedSeats)
+      }
+      else{
+        toast.error(data.message)
+      }
+    }
+    catch(err){
+      console.log(err.message)
     }
   }
 
@@ -39,8 +60,11 @@ const SeatLayout = () => {
       return toast('Please select time first before booking any seat')
     if(!selectedSeats.includes(seatId) && selectedSeats.length > 4)
       return toast('You can only select 5 seats at a time')
+    if(occupiedSeats.includes(seatId)){
+      return toast('This seat is already booked')
+    }
     
-    setSelectedSeats(prev => prev.includes(seatId) ? seatId.filter(seat !== seatId) : [...prev , seatId])
+    setSelectedSeats(prev => prev.includes(seatId) ? seatId.filter(seat => seat !== seatId) : [...prev , seatId])
   }
 
   const renderSeats = (row , count = 9) =>(
@@ -51,12 +75,9 @@ const SeatLayout = () => {
 
           return (
             <button
-              key={seatId}
-              onClick={() => handleSeatClick(seatId)}
-              className={`h-8 w-8 rounded border border-primary/60 cursor-pointer ${
+              key={seatId} onClick={() => handleSeatClick(seatId)} className={`h-8 w-8 rounded border border-primary/60 cursor-pointer ${
                 selectedSeats.includes(seatId) &&
-                "bg-primary text-white"
-              }`}
+                "bg-primary text-white"} ${occupiedSeats.includes(seatId) && 'opacity-50'}`}
             >
               {seatId}
             </button>
@@ -66,9 +87,74 @@ const SeatLayout = () => {
     </div>
   )
 
+  const loadRazorpayScript = () => {
+    return new Promise((resolve) => {
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  }
+
+  const bookTickets = async() =>{
+    try{
+      if(!user)  return toast.error('Please login to proceed')
+
+      if(!selectedTime || !selectedSeats.length)  return toast.error('Please select time and seat')
+
+      const {data} = await axios.post('/api/booking/create' , {showId : selectedTime.showId , selectedSeats} ,
+        {headers : {Authorization : `Bearer ${await getToken()}`}})
+
+      if(data.success){
+        const res = await loadRazorpayScript();
+        
+        if (!res) {
+          return toast.error("Razorpay SDK failed to load. Are you online?");
+        }
+        const options = {
+          key: import.meta.env.VITE_RAZORPAY_KEY_ID, // Ensure this is in your frontend .env
+          amount: data.order.amount,
+          currency: data.order.currency,
+          name: "CineBook", 
+          description: "Movie Ticket Booking",
+          order_id: data.order.id, 
+          prefill: {
+            contact: "9707115023", // Dummy phone number
+            email: "gnath4243@gmail.com", // Dummy email
+          },
+          handler: function (response) {
+            // This runs when payment is successful
+            toast.success("Payment Successful!");
+            navigate('/loading/my-bookings'); 
+          },
+          theme: {
+            color: "#e11d48", // Matches your primary Tailwind color
+          },
+        };
+
+        const paymentObject = new window.Razorpay(options);
+        paymentObject.open();
+      }
+      else{
+        toast.error(data.message)
+      }
+    }
+    catch(err){
+      toast.error(err.message)
+    }
+  }
+
   useEffect(()=>{
     getShow()
   } , [])
+
+
+  useEffect(()=>{
+    if(selectedTime){
+      getOccupiedSeats()
+    }
+  } , [selectedTime])
 
   return show ? (
     <div className='flex flex-col md:flex-row px-6 md:px-16 lg:px-40 py-30 md:pt-50'>
@@ -109,7 +195,7 @@ const SeatLayout = () => {
 
         </div>
         <button
-          onClick={() => navigate('/my-bookings')}
+          onClick={bookTickets}
           className='flex items-center gap-1 mt-20 px-10 py-3 text-sm bg-primary hover:bg-primary-dull transition rounded-full font-medium cursor-pointer active:scale-95'
         >
           Proceed to Checkout

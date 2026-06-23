@@ -6,9 +6,9 @@ export const inngest = new Inngest({ id: "movie-ticket-booking" });
 
 // Inngest function to save user data to db
 const syncUserCreation = inngest.createFunction(
-    { 
-        id: 'sync-user-from-clerk',
-        triggers: [{ event: 'clerk/user.created' }] 
+    {
+        id: "sync-user-from-clerk",
+        triggers: [{ event: "clerk/user.created" }],
     },
     async ({ event }) => {
         const { id, first_name, last_name, email_addresses, image_url } = event.data

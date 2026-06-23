@@ -4,7 +4,7 @@ import { getFavourites, getUserBookings, updateFavourites } from "../controllers
 const userRouter = express.Router();
 
 userRouter.get('/bookings' , getUserBookings)
-userRouter.post('/update-favourite' , updateFavourites)
+userRouter.post('/update-favourites' , updateFavourites)
 userRouter.get('/favourites' , getFavourites)
 
 

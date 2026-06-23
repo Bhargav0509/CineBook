@@ -1,5 +1,6 @@
 import { clerkClient } from "@clerk/express";
 import Booking from "../models/Booking.js";
+import Movie from "../models/Movie.js";
 
 
 
@@ -28,10 +29,14 @@ export const updateFavourites = async (req , res) => {
 
         const user = await clerkClient.users.getUser(userId)
 
+        if(!user.privateMetadata.favourites){
+            user.privateMetadata.favourites = []
+        }
+
         if(!user.privateMetadata.favourites.includes(movieId))
             user.privateMetadata.favourites.push(movieId)
         else
-            user.privateMetadata.favourites.filter(item => item !== movieId)
+            user.privateMetadata.favourites = user.privateMetadata.favourites.filter(item => item !== movieId)
 
         await clerkClient.users.updateUserMetadata(userId , {privateMetadata : user.privateMetadata})
         
@@ -39,7 +44,7 @@ export const updateFavourites = async (req , res) => {
 
     }
     catch(err){
-        onsole.log(err.message)
+        console.log(err.message)
         res.json({success : false , message : err.message})
     }
 }
@@ -55,7 +60,7 @@ export const getFavourites = async (req , res) => {
         res.json({success : true , movies})
     }
     catch(err){
-        onsole.log(err.message)
+        console.log(err.message)
         res.json({success : false , message : err.message})
     }
 }

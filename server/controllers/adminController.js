@@ -1,5 +1,7 @@
+
 import Booking from "../models/Booking.js"
 import Show from "../models/Show.js"
+import User from "../models/User.js"
 
 //API to check if user is admin
 
@@ -37,7 +39,7 @@ export const getDashboardData = async (req , res) =>{
 
 export const getAllShows = async (req , res) =>{
     try{
-        const shows = (await Show.find({showDateTime : {$gte : new Date()}}).populate('movie')).toSorted({showDateTime : 1})
+        const shows = await Show.find({showDateTime : {$gte : new Date()}}).populate('movie').sort({showDateTime : 1})
 
         res.json({success : true , shows})
     }
