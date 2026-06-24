@@ -64,7 +64,7 @@ const SeatLayout = () => {
       return toast('This seat is already booked')
     }
     
-    setSelectedSeats(prev => prev.includes(seatId) ? seatId.filter(seat => seat !== seatId) : [...prev , seatId])
+    setSelectedSeats(prev => prev.includes(seatId) ? prev.filter(seat => seat !== seatId) : [...prev , seatId])
   }
 
   const renderSeats = (row , count = 9) =>(

@@ -27,15 +27,20 @@ export const razorpayWebhooks = async (req, res) => {
 
         // Update the database
         await Booking.findByIdAndUpdate(bookingId, {
-          isPaid: true,
-          paymentLink: "", 
+          isPaid: true 
         });
 
-        // Send Confirmation Email via Inngest
-        await inngest.send({
-          name: "app/show.booked",
-          data: { bookingId },
-        });
+        // Send confimation email
+
+        if (updatedBooking && !updatedBooking.emailSent){
+          await inngest.send({
+            name: "app/show.booked",
+            data: { bookingId }
+          });
+
+          // Mark as sent in your database to ensure "one-go" consistency
+          await Booking.findByIdAndUpdate(bookingId, { emailSent: true });
+        }
 
         break;
       }

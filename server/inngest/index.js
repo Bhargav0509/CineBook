@@ -1,7 +1,8 @@
-import { Inngest } from "inngest"
+import { Inngest, step } from "inngest"
 import User from "../models/User.js"
 import Booking from "../models/Booking.js";
 import Show from "../models/Show.js";
+import sendEmail from "../configs/nodemailer.js";
 
 // Create a client to send and receive events
 export const inngest = new Inngest({ id: "movie-ticket-booking" });
@@ -62,7 +63,7 @@ const releaseSeatsAndDeleteBookings = inngest.createFunction(
         triggers : [{ event : 'app/checkpayment' }]
     },
     async ({event , step}) =>{
-        const fiveMinusLater = new Date(Date.now() + 1*60*1000);
+        const fiveMinusLater = new Date(Date.now() + 5*60*1000);
         await step.sleepUntil('wait-for-5-minutes' , fiveMinusLater)
 
         await step.run('check-payment-status' , async () =>{
@@ -82,9 +83,51 @@ const releaseSeatsAndDeleteBookings = inngest.createFunction(
     }
 )
 
+// Inngest function to send email when user books a show
+
+const sendBookingConfirmationEmail = inngest.createFunction(
+    {
+        id : 'send-booking-confirmation-email',
+        triggers : [{ event : 'app/show.booked' }]
+    },
+    async ({event , step}) =>{
+        const {bookingId} = event.data
+
+        const booking = await Booking.findById(bookingId).populate({
+            path : 'show',
+            populate : {path : 'movie' , model : 'Movie'}
+        }).populate('user')
+
+        if(!booking)    return;
+
+        await sendEmail({
+            to : booking.user.email,
+            subject : `Payment Confirmation : ${booking.show.movie.title} booked`,
+            body : `
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+                <h2 style="color: #e11d48;">Booking Confirmed!</h2>
+                <p>Hi ${booking.user.name || "there"},</p>
+                <p>Your tickets for <strong>${booking.show.movie.title}</strong> have been successfully booked.</p>
+                
+                <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px;">
+                <p style="margin: 5px 0;"><strong>Movie:</strong> ${booking.show.movie.title}</p>
+                <p style="margin: 5px 0;"><strong>Date & Time:</strong> ${new Date(booking.show.showDateTime).toLocaleString()}</p>
+                <p style="margin: 5px 0;"><strong>Seats:</strong> ${booking.bookedSeats.join(', ')}</p>
+                <p style="margin: 5px 0;"><strong>Total Paid:</strong> ₹${booking.amount}</p>
+                </div>
+                
+                <p>Please show this email at the theater entrance. Enjoy the movie!</p>
+                <p>Best regards,<br>Team CineBook</p>
+            </div>
+            `
+        })
+    }
+)
+
 export const functions = [
     syncUserCreation, 
     syncUserDeletion, 
     syncUserUpdation,
-    releaseSeatsAndDeleteBookings
+    releaseSeatsAndDeleteBookings,
+    sendBookingConfirmationEmail
 ];
