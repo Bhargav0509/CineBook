@@ -182,5 +182,6 @@ export const functions = [
     syncUserDeletion, 
     syncUserUpdation,
     releaseSeatsAndDeleteBookings,
-    sendBookingConfirmationEmail
+    sendBookingConfirmationEmail,
+    sendNewMovieEmail
 ];
