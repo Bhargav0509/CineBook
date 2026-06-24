@@ -83,12 +83,12 @@ export const addShow = async (req , res) => {
         //Send notification to users about the new show
         await inngest.send({
             name : 'app/show.added',
-            data : {movieTitle : movie.title}
+            data: { movieId: movie._id }
         })
         res.json({success : true , message : 'Show added successfully'});
     }
     catch(err){
-        console.log(err);
+        console.log(req.body);
         res.json({success : false , message : err.message});
     }
 }
