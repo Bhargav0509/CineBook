@@ -1,5 +1,7 @@
 import { Inngest } from "inngest"
 import User from "../models/User.js"
+import Booking from "../models/Booking.js";
+import Show from "../models/Show.js";
 
 // Create a client to send and receive events
 export const inngest = new Inngest({ id: "movie-ticket-booking" });
@@ -52,4 +54,37 @@ const syncUserUpdation = inngest.createFunction(
     }
 )
 
-export const functions = [syncUserCreation, syncUserDeletion, syncUserUpdation];
+// Inngest function to cancel booking and release the reserved seats
+
+const releaseSeatsAndDeleteBookings = inngest.createFunction(
+    {
+        id : 'release-seats-delete-bookings',
+        triggers : [{ event : 'app/checkpayment' }]
+    },
+    async ({event , step}) =>{
+        const fiveMinusLater = new Date(Date.now() + 1*60*1000);
+        await step.sleepUntil('wait-for-5-minutes' , fiveMinusLater)
+
+        await step.run('check-payment-status' , async () =>{
+            const bookingId = event.data.bookingId;
+            const booking = await Booking.findById(bookingId)
+
+            if(!booking.isPaid){
+                const show = await Show.findById(booking.show)
+                booking.bookedSeats.forEach((seat)=>{
+                    delete show.occupiedSeats[seat]
+                })
+                show.markModified('occupiedSeats')
+                await show.save()
+                await Booking.findByIdAndDelete(booking._id)
+            }
+        })
+    }
+)
+
+export const functions = [
+    syncUserCreation, 
+    syncUserDeletion, 
+    syncUserUpdation,
+    releaseSeatsAndDeleteBookings
+];

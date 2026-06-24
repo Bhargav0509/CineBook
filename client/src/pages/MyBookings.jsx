@@ -6,6 +6,7 @@ import isoTimeFormat from '../lib/isoTimeFormat'
 import { dateFormat } from '../lib/dateFormat'
 import { useAppContext } from '../context/AppContext'
 import toast from 'react-hot-toast'
+import { Link } from 'react-router-dom'
 
 const MyBooking = () => {
   const currency = import.meta.env.VITE_CURRENCY
@@ -36,6 +37,78 @@ const MyBooking = () => {
       getMyBookings()
     }
   } , [user])
+
+  const loadRazorpayScript = () => {
+    return new Promise((resolve) => {
+      const script = document.createElement("script")
+      script.src = "https://checkout.razorpay.com/v1/checkout.js"
+      
+      script.onload = () => resolve(true)
+      script.onerror = () => resolve(false)
+      
+      document.body.appendChild(script)
+    })
+  }
+
+  const handleRetryPayment = async (booking) => {
+    try {
+      toast.loading("Loading payment gateway...");
+      
+      // DYNAMICALLY LOAD THE SCRIPT HERE
+      const isLoaded = await loadRazorpayScript();
+      
+      if (!isLoaded) {
+          toast.dismiss();
+          return toast.error("Razorpay SDK failed to load. Check your connection.");
+      }
+
+      // NOW CALL YOUR BACKEND
+      const { data } = await axios.post('/api/payment/retry-order', {
+          amount: booking.amount,
+          receipt: booking._id 
+      }, { headers: { Authorization: `Bearer ${await getToken()}` } });
+
+      toast.dismiss();
+
+      if (!data.success) {
+          return toast.error(data.message || "Could not generate order");
+      }
+
+      // OPEN THE POPUP (window.Razorpay will now safely exist!)
+      openRazorpayPopup(data.order);
+
+    }
+    catch (error){
+      toast.dismiss();
+      console.error("THE REAL ERROR IS:", error);
+      toast.error("Failed to load payment gateway");
+    }
+  }
+
+  const openRazorpayPopup = (order) => {
+    const options = {
+      key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+      amount: order.amount,
+      currency: order.currency,
+      name: "QuickShow",
+      order_id: order.id, 
+      prefill: {
+          contact: "9999999999",
+          email: user.emailAddresses?.[0]?.emailAddress || "test@example.com",
+      },
+      handler: async function () {
+        toast.success("Payment Successful!")
+        setIsLoading(true)
+        await getMyBookings()
+      },
+      theme: { color: "#F84565" }
+    }
+
+    const rzp = new window.Razorpay(options);
+    rzp.open();
+  }
+
+
 
   return !isLoading? (
     <div className='relative px-6 md:px-16 lg:px-40 pt-30 md:pt-40 min-h-[80vh]'>
@@ -74,7 +147,10 @@ const MyBooking = () => {
               <p className='text-2xl font-semibold mb-3'>{currency}{item.amount}</p>
 
               {!item.isPaid && (
-                <button className='bg-primary px-4 py-1.5 mb-3 text-sm rounded-full font-medium cursor-pointer'>
+                <button 
+                  onClick={() => handleRetryPayment(item)} 
+                  className='bg-primary px-4 py-1.5 mb-3 text-sm rounded-full font-medium cursor-pointer border-none outline-none'
+                >
                   Pay Now
                 </button>
               )}
