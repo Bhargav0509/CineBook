@@ -2,6 +2,16 @@ import axios from "axios";
 import Movie from "../models/Movie.js";
 import Show from "../models/Show.js";
 import { inngest } from "../inngest/index.js";
+import axiosRetry from "axios-retry"
+
+axiosRetry(axios, { 
+    retries: 3, 
+    retryDelay: axiosRetry.exponentialDelay,
+    retryCondition: (error) => {
+        // Retry on network errors like ECONNRESET
+        return axiosRetry.isNetworkOrIdempotentRequestError(error); 
+    }
+})
 
 //API to get now playing movies for TMDB
 export const getNowPlayingMovies = async (req , res) =>{
@@ -88,7 +98,7 @@ export const addShow = async (req , res) => {
         res.json({success : true , message : 'Show added successfully'});
     }
     catch(err){
-        console.log(req.body);
+        toast.error(err.message)
         res.json({success : false , message : err.message});
     }
 }

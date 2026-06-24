@@ -13,6 +13,7 @@
   "dependencies": {
     "@clerk/express": "^2.1.29",
     "axios": "^1.18.0",
+    "axios-retry": "^4.5.0",
     "cloudinary": "^2.10.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
