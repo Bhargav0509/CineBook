@@ -26,13 +26,13 @@ export const razorpayWebhooks = async (req, res) => {
         const bookingId = req.body.payload.order.entity.receipt;
 
         // Update the database
-        await Booking.findByIdAndUpdate(bookingId, {
+        const booking = await Booking.findByIdAndUpdate(bookingId, {
           isPaid: true 
-        });
+        } , {new : true});
 
         // Send confimation email
 
-        if (updatedBooking && !updatedBooking.emailSent){
+        if (booking && !booking.emailSent){
           await inngest.send({
             name: "app/show.booked",
             data: { bookingId }
