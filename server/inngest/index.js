@@ -124,6 +124,59 @@ const sendBookingConfirmationEmail = inngest.createFunction(
     }
 )
 
+// Inngest functions to send notifications when new show is added
+
+const sendNewMovieEmail = inngest.createFunction(
+    { 
+        id: 'send-new-movie-notification' ,
+        triggers : [{event: 'app/show.added'}]
+    },
+    async ({ event }) => {
+        const { movieId } = event.data;
+        const users = await User.find({});
+        const movie = await Movie.findById(movieId);
+
+        if(!movie) return "No movie found";
+
+        for (const user of users) {
+            const userEmail = user.email;
+            const userName = user.name;
+
+            const subject = `🎬 New Show Added: ${movie.originalTitle}`;
+            const body = `<div style="max-width: 600px; margin: auto; font-family: Arial, sans-serif; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+            <div style="background-color: #7b2cbf; color: white; padding: 20px; text-align: center;">
+                <h1 style="margin: 0;">Hi ${userName},</h1>
+            </div>
+
+            <div style="padding: 24px; color: #333;">
+                <h2 style="margin-top: 0;">"${movie.originalTitle}" is Now Available on QuickShow!</h2>
+                <p><strong>Release Date:</strong> ${movie.releaseDate}</p>
+                <p><strong>Genre:</strong> ${movie.genres.map((genre) => genre).join(', ')}</p>
+                <p>${movie.description}</p>
+
+                <img src="${movie.primaryImage}" alt="${movie.originalTitle} Poster" style="width: 100%; max-height: 350px; object-fit: cover; border-radius: 4px; margin-top: 16px;" />
+
+                <div style="margin-top: 20px; text-align: center;">
+                <a href="https://quickshow-ecru.vercel.app/movies/${movieId}" style="background-color: #7b2cbf; color: white; padding: 12px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;">🎟️ Book Your Tickets</a>
+                </div>
+            </div>
+
+            <div style="background-color: #f5f5f5; color: #777; padding: 16px; text-align: center; font-size: 14px;">
+                <p style="margin: 0;">Thanks for staying with QuickShow!<br>We bring the cinema to your fingertips.</p>
+                <p style="margin: 4px 0 0;">📍 Visit us: <a href="https://quickshow-ecru.vercel.app" style="color: #7b2cbf; text-decoration: none;">QuickShow</a></p>
+            </div>
+            </div>`
+
+            await sendEmail({
+                to : userEmail,
+                subject,
+                body,
+            })
+        }
+        return {message : 'Notification sent'}
+    }
+)
+
 export const functions = [
     syncUserCreation, 
     syncUserDeletion, 
