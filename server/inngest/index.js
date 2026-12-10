@@ -1,7 +1,7 @@
 import { Inngest, step } from "inngest"
 import User from "../models/User.js"
 import Booking from "../models/Booking.js";
-import Show from "../models/Show.js";
+import { releaseUnpaidBooking } from "../services/releaseUnpaidBooking.js";
 import sendEmail from "../configs/nodemailer.js";
 import Movie from "../models/Movie.js";
 
@@ -68,18 +68,7 @@ const releaseSeatsAndDeleteBookings = inngest.createFunction(
         await step.sleepUntil('wait-for-5-minutes' , fiveMinusLater)
 
         await step.run('check-payment-status' , async () =>{
-            const bookingId = event.data.bookingId;
-            const booking = await Booking.findById(bookingId)
-
-            if(!booking.isPaid){
-                const show = await Show.findById(booking.show)
-                booking.bookedSeats.forEach((seat)=>{
-                    delete show.occupiedSeats[seat]
-                })
-                show.markModified('occupiedSeats')
-                await show.save()
-                await Booking.findByIdAndDelete(booking._id)
-            }
+            await releaseUnpaidBooking(event.data.bookingId);
         })
     }
 )

@@ -141,7 +141,11 @@ const SeatLayout = () => {
       }
     }
     catch(err){
-      toast.error(err.message)
+      toast.error(err.response?.data?.message || err.message)
+      if (err.response?.status === 409) {
+        setSelectedSeats([])
+        await getOccupiedSeats()
+      }
     }
   }
 
